@@ -1,0 +1,333 @@
+/* Digital Twin - Floating Roof Tank Simulation
+   SCADA-style dark industrial UI */
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; width: 100%;
+  overflow: hidden;
+  font-family: "Inter", "Segoe UI", "Tahoma", sans-serif;
+  color: #d9e6f2;
+  background: #05080d;
+}
+
+#scene-root {
+  position: fixed; inset: 0;
+  z-index: 0;
+}
+#scene-root canvas { display: block; }
+
+/* --- Top bar --- */
+.top-bar {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 18px;
+  background: linear-gradient(180deg, rgba(8,14,22,0.92), rgba(8,14,22,0.55));
+  border-bottom: 1px solid rgba(0, 220, 255, 0.15);
+  z-index: 10;
+  backdrop-filter: blur(6px);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: .5px; }
+.brand h1 small { display: block; font-size: 11px; color: #7da3bf; font-weight: 400; letter-spacing: 1px; }
+.logo-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #4ee7ff, #0077a8);
+  box-shadow: 0 0 12px #1ec8ff, 0 0 2px #fff inset;
+}
+.top-meta { display: flex; gap: 8px; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 6px 10px;
+  background: rgba(20, 32, 48, 0.75);
+  border: 1px solid rgba(120, 180, 220, 0.15);
+  border-radius: 999px;
+  color: #bcd3e6;
+}
+.chip .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #4bd37b;
+  box-shadow: 0 0 8px #4bd37b;
+  animation: pulse 1.6s infinite;
+}
+.chip .dot.warn { background: #ffb84d; box-shadow: 0 0 8px #ffb84d; }
+.chip .dot.err  { background: #ff5a6c; box-shadow: 0 0 8px #ff5a6c; }
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: .55; transform: scale(.85); }
+}
+
+/* --- Side panels --- */
+.panel {
+  position: fixed; top: 60px; bottom: 12px;
+  width: 320px;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 10px;
+  overflow-y: auto;
+  z-index: 5;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3e54 transparent;
+}
+.panel::-webkit-scrollbar { width: 6px; }
+.panel::-webkit-scrollbar-thumb { background: #2a3e54; border-radius: 3px; }
+.left-panel  { left: 10px; }
+.right-panel { right: 10px; }
+
+.card {
+  background: linear-gradient(180deg, rgba(14, 22, 34, 0.88), rgba(10, 16, 26, 0.88));
+  border: 1px solid rgba(120, 180, 220, 0.12);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,220,255,0.02) inset;
+}
+.card h2 {
+  margin: 0 0 10px; font-size: 12px; letter-spacing: 1.5px;
+  color: #5fb9d9; text-transform: uppercase; font-weight: 600;
+  border-bottom: 1px dashed rgba(95, 185, 217, 0.2);
+  padding-bottom: 6px;
+}
+
+/* --- Fields --- */
+.field {
+  display: flex; flex-direction: column; gap: 4px;
+  margin-bottom: 8px;
+}
+.field > span {
+  font-size: 11px; color: #8aa8be; letter-spacing: .5px;
+}
+.field input[type="text"],
+.field input[type="number"],
+.field input[type="file"],
+.field select {
+  background: #0b131d;
+  border: 1px solid #233548;
+  color: #e5f0f8;
+  padding: 7px 9px;
+  font-size: 13px;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field input:focus, .field select:focus {
+  border-color: #4ccbff; box-shadow: 0 0 0 2px rgba(76,203,255,0.15);
+}
+.field input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  background: transparent; width: 100%;
+}
+.field input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, #1f92c8, #4ee7ff);
+}
+.field input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; border: 2px solid #1ec8ff;
+  margin-top: -5px;
+  box-shadow: 0 0 6px #1ec8ff;
+  cursor: pointer;
+}
+
+.btn {
+  background: #152234;
+  border: 1px solid #28425c;
+  color: #cfe2f2;
+  padding: 7px 12px; font-size: 12px; font-weight: 500;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all .15s;
+  letter-spacing: .5px;
+}
+.btn:hover { background: #1e324a; border-color: #4ccbff; color: #fff; }
+.btn.primary {
+  background: linear-gradient(180deg, #0d7ba0, #075a7a);
+  border-color: #1ec8ff;
+  color: #fff;
+}
+.btn.primary:hover { box-shadow: 0 0 10px rgba(30,200,255,0.4); }
+.btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.hint { color: #6b8599; font-size: 11px; display: block; margin: 4px 0 8px; }
+
+.ds-block { display: none; padding: 6px 0 2px; border-top: 1px dashed rgba(95,185,217,0.12); margin-top: 6px; }
+.ds-block.active { display: block; }
+
+.tank-meta {
+  font-size: 12px; color: #9fbcd2;
+  background: #0b131d; border-radius: 6px; padding: 8px 10px;
+  border: 1px solid #1b2a3c;
+}
+.tank-meta div { display: flex; justify-content: space-between; padding: 2px 0; }
+.tank-meta b { color: #e5f0f8; font-weight: 500; }
+
+/* --- Gauges --- */
+.gauge-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+.gauge {
+  background: #0b131d;
+  border: 1px solid #1b2a3c;
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: center;
+  position: relative;
+}
+.gauge .label { font-size: 10px; color: #7da3bf; letter-spacing: .5px; display: block; }
+.gauge strong {
+  display: block; font-size: 20px; font-weight: 600;
+  color: #4ee7ff; font-family: "JetBrains Mono", "Consolas", monospace;
+  text-shadow: 0 0 8px rgba(78,231,255,0.35);
+  line-height: 1.2;
+}
+.gauge em { font-size: 10px; color: #8aa8be; font-style: normal; }
+.gauge.alarm strong { color: #ff5a6c; text-shadow: 0 0 8px rgba(255,90,108,0.5); }
+.gauge.warn strong  { color: #ffb84d; text-shadow: 0 0 8px rgba(255,184,77,0.4); }
+
+/* --- Charts --- */
+canvas[id^="chart-"] {
+  width: 100% !important; height: 90px !important;
+  background: #07101a;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  display: block;
+}
+
+/* --- Alarms --- */
+.alarm-list {
+  list-style: none; padding: 0; margin: 0;
+  max-height: 120px; overflow-y: auto;
+  font-size: 12px;
+}
+.alarm-list li {
+  padding: 6px 8px; margin-bottom: 4px;
+  border-radius: 5px;
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 8px;
+}
+.alarm-list li.empty { color: #6b8599; background: transparent; }
+.alarm-list li.lvl-high { background: rgba(255,90,108,0.12); border-left: 3px solid #ff5a6c; color: #ffb5be; }
+.alarm-list li.lvl-warn { background: rgba(255,184,77,0.12); border-left: 3px solid #ffb84d; color: #ffd699; }
+.alarm-list li time { color: #7da3bf; font-size: 10px; }
+
+/* --- Log --- */
+.log {
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  font-size: 11px;
+  background: #07101a;
+  border: 1px solid #1b2a3c;
+  border-radius: 6px;
+  padding: 8px;
+  height: 120px;
+  overflow-y: auto;
+  color: #9fbcd2;
+  white-space: pre;
+  margin-bottom: 8px;
+}
+
+/* --- HUD label above selected tank --- */
+.hud-label {
+  position: fixed;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  background: rgba(8,14,22,0.85);
+  border: 1px solid #1ec8ff;
+  color: #e5f0f8;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  z-index: 4;
+  box-shadow: 0 0 14px rgba(30,200,255,0.35);
+  white-space: nowrap;
+  display: none;
+}
+.hud-label strong {
+  display: block; color: #4ee7ff; font-size: 13px;
+  letter-spacing: 1px; margin-bottom: 2px;
+}
+.hud-label span { display: inline-block; margin-right: 8px; }
+.hud-label em { color: #4ee7ff; font-style: normal; font-weight: 600; }
+.hud-label::after {
+  content: ""; position: absolute; bottom: -6px; left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #1ec8ff;
+}
+
+/* --- Small screens --- */
+@media (max-width: 1100px) {
+  .panel { width: 280px; }
+}
+@media (max-width: 860px) {
+  .panel { position: static; width: 100%; height: auto; top: auto; bottom: auto; }
+  .left-panel { display: none; }
+  .right-panel { display: none; }
+}
+
+
+/* ==========================================================================
+   Alarm-level / state-color classes used by the JS layer
+   ========================================================================== */
+
+/* Status chip dot states */
+.chip .dot.warn {
+  background: var(--warn);
+  box-shadow: 0 0 10px var(--warn);
+  animation: pulse 1.2s infinite;
+}
+.chip .dot.err {
+  background: var(--danger);
+  box-shadow: 0 0 12px var(--danger);
+  animation: pulse 0.7s infinite;
+}
+
+/* Alarm-list severity classes emitted by AlarmManager */
+.alarm-list li.lvl-warn {
+  color: var(--warn);
+  border-left: 3px solid var(--warn);
+}
+.alarm-list li.lvl-high {
+  color: var(--danger);
+  background: rgba(255, 77, 109, 0.08);
+  border-left: 3px solid var(--danger);
+  animation: flash-alarm 1.2s infinite;
+}
+.alarm-list li time {
+  font-size: 10px;
+  color: var(--fg-2);
+  font-family: var(--mono);
+}
+@keyframes flash-alarm {
+  0%, 100% { background: rgba(255, 77, 109, 0.08); }
+  50%      { background: rgba(255, 77, 109, 0.22); }
+}
+
+/* Gauge alert colors */
+.gauge.warn strong {
+  color: var(--warn);
+  text-shadow: 0 0 10px rgba(255, 200, 87, 0.45);
+}
+.gauge.alarm strong {
+  color: var(--danger);
+  text-shadow: 0 0 14px rgba(255, 77, 109, 0.55);
+  animation: flash-alarm 1.0s infinite;
+}
+
+/* Tank-meta grid used by selectTank() */
+.tank-meta > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin-bottom: 4px;
+}
+.tank-meta > div span {
+  color: var(--fg-2);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 10px;
+}
+.tank-meta > div b {
+  color: var(--fg-0);
+  font-weight: 500;
+  font-family: var(--mono);
+}
