@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Twin - Floating Roof Tank Simulation</title>
+  <link rel="stylesheet" href="./css/main.css" />
+
+  <!-- Three.js via CDN using importmap -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- 3D Canvas container -->
+  <div id="scene-root"></div>
+
+  <!-- Top bar: title + live clock -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <h1>Digital Twin <small>Floating Roof Tank Farm</small></h1>
+    </div>
+    <div class="top-meta">
+      <div class="chip" id="status-chip"><span class="dot live"></span> LIVE</div>
+      <div class="chip" id="clock">--:--:--</div>
+      <div class="chip" id="fps">FPS --</div>
+    </div>
+  </header>
+
+  <!-- Left panel: tank selector + data source -->
+  <aside class="panel left-panel">
+    <section class="card">
+      <h2>Tank Selector</h2>
+      <label class="field">
+        <span>Tank ID</span>
+        <select id="tank-select"></select>
+      </label>
+      <div class="tank-meta" id="tank-meta"></div>
+    </section>
+
+    <section class="card">
+      <h2>Data Source</h2>
+      <label class="field">
+        <span>Source</span>
+        <select id="data-source-select">
+          <option value="mock">Mock (Simulated IoT)</option>
+          <option value="rest">REST API (Polling)</option>
+          <option value="websocket">WebSocket</option>
+          <option value="csv">CSV / Excel Upload</option>
+          <option value="manual">Manual Input</option>
+        </select>
+      </label>
+
+      <div class="ds-block" data-ds="rest">
+        <label class="field">
+          <span>Endpoint</span>
+          <input id="rest-url" type="text" placeholder="https://api.example.com/tanks/{id}" />
+        </label>
+        <label class="field">
+          <span>Poll (ms)</span>
+          <input id="rest-interval" type="number" value="2000" min="250" />
+        </label>
+        <button class="btn primary" id="rest-connect">Connect</button>
+      </div>
+
+      <div class="ds-block" data-ds="websocket">
+        <label class="field">
+          <span>WS URL</span>
+          <input id="ws-url" type="text" placeholder="wss://example.com/tanks" />
+        </label>
+        <button class="btn primary" id="ws-connect">Connect</button>
+      </div>
+
+      <div class="ds-block" data-ds="csv">
+        <label class="field">
+          <span>CSV File</span>
+          <input id="csv-file" type="file" accept=".csv,.tsv,.txt" />
+        </label>
+        <small class="hint">Columns: timestamp,level,pressure,temperature,flow</small>
+        <label class="field">
+          <span>Playback (x)</span>
+          <input id="csv-speed" type="number" value="1" min="0.1" step="0.1" />
+        </label>
+      </div>
+
+      <div class="ds-block" data-ds="manual">
+        <label class="field">
+          <span>Level (%)</span>
+          <input id="manual-level" type="range" min="0" max="100" value="62" />
+        </label>
+        <label class="field">
+          <span>Temperature (°C)</span>
+          <input id="manual-temp" type="range" min="-10" max="80" value="28" />
+        </label>
+        <label class="field">
+          <span>Pressure (kPa)</span>
+          <input id="manual-pressure" type="range" min="80" max="130" value="101" />
+        </label>
+      </div>
+
+      <div class="ds-block" data-ds="mock">
+        <small class="hint">Simulating IoT sensor stream at 5 Hz with realistic noise &amp; drift.</small>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Environment</h2>
+      <label class="field">
+        <span>Weather</span>
+        <select id="weather-select">
+          <option value="clear">Clear Sky</option>
+          <option value="cloudy">Cloudy</option>
+          <option value="storm">Light Storm</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Wind (m/s)</span>
+        <input id="wind-speed" type="range" min="0" max="25" value="4" />
+      </label>
+      <label class="field">
+        <span>Ambient Temp (°C)</span>
+        <input id="ambient-temp" type="range" min="-10" max="50" value="28" />
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>View</h2>
+      <div class="btn-row">
+        <button class="btn" data-view="overview">Overview</button>
+        <button class="btn" data-view="top">Top</button>
+        <button class="btn" data-view="inspect">Inspect</button>
+        <button class="btn" data-view="section">Cutaway</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Right panel: SCADA readouts + charts + alarms + log -->
+  <aside class="panel right-panel">
+    <section class="card gauges">
+      <h2>Live Readings</h2>
+      <div class="gauge-grid">
+        <div class="gauge"><span class="label">Level</span><strong id="rd-level">--</strong><em>%</em></div>
+        <div class="gauge"><span class="label">Volume</span><strong id="rd-volume">--</strong><em>m³</em></div>
+        <div class="gauge"><span class="label">Temp</span><strong id="rd-temp">--</strong><em>°C</em></div>
+        <div class="gauge"><span class="label">Pressure</span><strong id="rd-pressure">--</strong><em>kPa</em></div>
+        <div class="gauge"><span class="label">Flow</span><strong id="rd-flow">--</strong><em>m³/h</em></div>
+        <div class="gauge"><span class="label">Density</span><strong id="rd-density">--</strong><em>kg/m³</em></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Trend Charts</h2>
+      <canvas id="chart-level" width="360" height="90"></canvas>
+      <canvas id="chart-pressure" width="360" height="90"></canvas>
+      <canvas id="chart-temp" width="360" height="90"></canvas>
+    </section>
+
+    <section class="card">
+      <h2>Alarms</h2>
+      <ul class="alarm-list" id="alarm-list">
+        <li class="empty">No active alarms</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Data Log</h2>
+      <div class="log" id="data-log"></div>
+      <div class="btn-row">
+        <button class="btn" id="log-clear">Clear</button>
+        <button class="btn" id="log-export">Export CSV</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Floating HUD above selected tank -->
+  <div id="hud-label" class="hud-label">
+    <strong id="hud-id">T-001</strong>
+    <span><em id="hud-level">0</em>%</span>
+    <span><em id="hud-temp">0</em>°C</span>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
